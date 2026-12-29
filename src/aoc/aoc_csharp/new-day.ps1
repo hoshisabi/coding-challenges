@@ -6,8 +6,9 @@
     Creates, only when missing:
       AoC.Year<Year>/              project + Program.cs, added to coding-challenges.sln
       AoC.Year<Year>/Day<DD>.cs    solution stub (both parts throw NotImplementedException)
-      <data>/<Year>/aoc<Year>-<DD>-test.txt       empty, paste the example here
-      <data>/<Year>/aoc<Year>-<DD>-test.expected  two lines: part 1 and part 2 example answers
+      <data>/<Year>/aoc<Year>-<DD>-test-p1.txt       empty, paste the part 1 example here
+      <data>/<Year>/aoc<Year>-<DD>-test-p1.expected  the part 1 example answer
+      and the same pair with -p2 for part 2
     Then downloads the real input (needs AOC_SESSION in the environment or .env).
 
 .EXAMPLE
@@ -120,15 +121,17 @@ $dataRoot = (dotnet run --project $csproj -v q -- --print-data-path) | Select-Ob
 $yearData = Join-Path $dataRoot "$Year"
 New-Item -ItemType Directory -Force $yearData | Out-Null
 
-$testFile = Join-Path $yearData "aoc$Year-$dd-test.txt"
-$expectedFile = [IO.Path]::ChangeExtension($testFile, '.expected')
-if (-not (Test-Path $testFile)) {
-    New-Item -ItemType File $testFile | Out-Null
-    Write-Host "Created $testFile  (paste the example input here)"
-}
-if (-not (Test-Path $expectedFile)) {
-    Set-Content -Path $expectedFile -Value @('?', '?')
-    Write-Host "Created $expectedFile  (replace the ?s with the example answers)"
+foreach ($part in 1, 2) {
+    $testFile = Join-Path $yearData "aoc$Year-$dd-test-p$part.txt"
+    $expectedFile = [IO.Path]::ChangeExtension($testFile, '.expected')
+    if (-not (Test-Path $testFile)) {
+        New-Item -ItemType File $testFile | Out-Null
+        Write-Host "Created $testFile  (paste the part $part example input here)"
+    }
+    if (-not (Test-Path $expectedFile)) {
+        Set-Content -Path $expectedFile -Value '?'
+        Write-Host "Created $expectedFile  (replace the ? with the part $part example answer)"
+    }
 }
 
 if (-not $NoDownload) {

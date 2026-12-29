@@ -24,8 +24,9 @@ public static class AocRunner
           -h, --help      Show this help
 
         Missing real input is downloaded automatically when AOC_SESSION is set.
-        A <input>.expected file (line 1 = part 1, line 2 = part 2) is checked
-        against the output; the exit code is 1 when a check fails or a part throws.
+        Example inputs ending in -p1.txt or -p2.txt run that part only. Answers are
+        checked against <input>-p1.expected and <input>-p2.expected; the exit code
+        is 1 when a check fails or a part throws.
         """;
 
     private sealed record Options(List<int> Days, bool All, bool Test, bool Real, bool Fetch, bool Warmup);
@@ -169,11 +170,11 @@ public static class AocRunner
 
         if (options.Test)
         {
-            var tests = InputFiles.TestPaths(probe.Year, probe.Day);
+            var tests = InputFiles.Tests(probe.Year, probe.Day);
             if (tests.Count == 0)
-                Note($"  test  none: paste the example into {InputFiles.TestPath(probe.Year, probe.Day)}");
-            foreach (var path in tests)
-                ok &= RunInput(type, "test", path, warmup: false);
+                Note($"  test  none: paste the example into {InputFiles.TestPath(probe.Year, probe.Day, 1)}");
+            foreach (var (path, parts) in tests)
+                ok &= RunInput(type, "test", path, parts, warmup: false);
         }
 
         if (options.Real)
@@ -182,14 +183,14 @@ public static class AocRunner
             if (!File.Exists(path) && !InputFiles.TryDownload(probe.Year, probe.Day, out var message))
                 Note($"  real  {message}");
             else
-                ok &= RunInput(type, "real", path, options.Warmup);
+                ok &= RunInput(type, "real", path, [1, 2], options.Warmup);
         }
 
         Console.WriteLine();
         return ok;
     }
 
-    private static bool RunInput(Type type, string kind, string path, bool warmup)
+    private static bool RunInput(Type type, string kind, string path, int[] parts, bool warmup)
     {
         var input = File.ReadAllLines(path);
         if (input.Length == 0)
@@ -199,7 +200,9 @@ public static class AocRunner
         }
 
         Console.WriteLine($"  {kind}  {Path.GetFileName(path)}");
-        var (expected1, expected2) = InputFiles.ReadExpected(path);
+        var combined = Path.ChangeExtension(path, ".expected");
+        if (parts.All(part => InputFiles.ExpectedPath(path, part) != combined) && File.Exists(combined))
+            Note($"    {Path.GetFileName(combined)} is not read; split it into -p1.expected and -p2.expected");
 
         if (warmup)
         {
@@ -210,8 +213,10 @@ public static class AocRunner
         }
 
         var day = Create(type);
-        var ok = RunPart(1, () => day.SolvePart1(input), expected1);
-        ok &= RunPart(2, () => day.SolvePart2(input), expected2);
+        var ok = true;
+        foreach (var part in parts)
+            ok &= RunPart(part, () => part == 1 ? day.SolvePart1(input) : day.SolvePart2(input),
+                InputFiles.ReadExpected(path, part));
         return ok;
     }
 
@@ -251,19 +256,23 @@ public static class AocRunner
 
         if (expected == null)
         {
-            Console.WriteLine(answer);
+            Console.WriteLine(Display(answer));
             return true;
         }
-        if (answer == expected)
+        if (answer != null && InputFiles.NormalizeAnswer(answer) == expected)
         {
-            Console.Write(answer + "  ");
+            Console.Write(Display(answer) + "  ");
             WriteColored(ConsoleColor.Green, "✓");
             return true;
         }
-        Console.Write(answer + "  ");
-        WriteColored(ConsoleColor.Red, $"✗ expected {expected}");
+        Console.Write(Display(answer) + "  ");
+        WriteColored(ConsoleColor.Red, $"✗ expected {Display(expected)}");
         return false;
     }
+
+    // Multi-line answers start on their own line so their columns stay aligned.
+    private static string? Display(string? answer) =>
+        answer != null && answer.Contains('\n') ? Environment.NewLine + answer : answer;
 
     private static void TryInvoke(Func<string> f)
     {
