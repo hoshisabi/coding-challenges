@@ -16,6 +16,7 @@ public static class AocRunner
                           (default: the highest-numbered day in the project)
 
           -t, --test      Run only the example inputs (aoc<year>-<dd>-test*.txt)
+          test5-p2        Run only that example; test5 runs it for every part it has
           -r, --real      Run only the real input
                           (default: examples first, then real)
           --fetch         Download real inputs for the chosen days, then exit
@@ -29,7 +30,8 @@ public static class AocRunner
         is 1 when a check fails or a part throws.
         """;
 
-    private sealed record Options(List<int> Days, bool All, bool Test, bool Real, bool Fetch, bool Warmup);
+    private sealed record Options(List<int> Days, bool All, bool Test, bool Real, bool Fetch, bool Warmup,
+        List<string> Only);
 
     public static int Run(string[] args, Assembly? assembly = null)
     {
@@ -114,6 +116,7 @@ public static class AocRunner
     private static Options Parse(string[] args)
     {
         var days = new List<int>();
+        var only = new List<string>();
         bool all = false, test = false, real = false, fetch = false, warmup = true;
 
         foreach (var arg in args)
@@ -125,6 +128,10 @@ public static class AocRunner
                 case "--fetch": fetch = true; break;
                 case "--no-warmup": warmup = false; break;
                 case "all" or "--all": all = true; break;
+                case var name when name.StartsWith("test", StringComparison.OrdinalIgnoreCase):
+                    only.Add(name);
+                    test = true;
+                    break;
                 default:
                     var dash = arg.IndexOf('-', 1);
                     if (int.TryParse(arg, out var d))
@@ -140,7 +147,7 @@ public static class AocRunner
 
         // Neither flag means both.
         if (!test && !real) test = real = true;
-        return new Options(days.Distinct().ToList(), all, test, real, fetch, warmup);
+        return new Options(days.Distinct().ToList(), all, test, real, fetch, warmup, only);
     }
 
     private static SortedDictionary<int, Type> Discover(Assembly assembly)
@@ -173,6 +180,15 @@ public static class AocRunner
             var tests = InputFiles.Tests(probe.Year, probe.Day);
             if (tests.Count == 0)
                 Note($"  test  none: paste the example into {InputFiles.TestPath(probe.Year, probe.Day, 1)}");
+            if (options.Only.Count > 0 && tests.Count > 0)
+            {
+                tests = tests.Where(t => options.Only.Any(name => IsNamed(t.Path, name))).ToList();
+                if (tests.Count == 0)
+                {
+                    WriteColored(ConsoleColor.Red, $"  test  no example named {string.Join(" or ", options.Only)}");
+                    ok = false;
+                }
+            }
             foreach (var (path, parts) in tests)
                 ok &= RunInput(type, "test", path, parts, warmup: false);
         }
@@ -188,6 +204,13 @@ public static class AocRunner
 
         Console.WriteLine();
         return ok;
+    }
+
+    // "test5-p2" names one file; "test5" names test5.txt, test5-p1.txt and test5-p2.txt, but not test50.
+    private static bool IsNamed(string path, string name)
+    {
+        var stem = Path.GetFileNameWithoutExtension(path);
+        return new[] { "", "-p1", "-p2" }.Any(part => stem.EndsWith($"-{name}{part}", StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool RunInput(Type type, string kind, string path, int[] parts, bool warmup)

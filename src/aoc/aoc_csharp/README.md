@@ -27,6 +27,7 @@ another; `-Watch` uses `dotnet watch`). Everything else goes to the runner:
 |-----------------|---------------------------------------------------------------------|
 | `3`, `1 4`, `1-5`, `all` | Which days. Default: the highest-numbered day in the project |
 | `-t`, `--test`  | Examples only                                                       |
+| `test5-p2`, `test5` | One example by name; without `-p1`/`-p2`, every part it has   |
 | `-r`, `--real`  | Real input only                                                     |
 | `--fetch`       | Download real inputs for the chosen days, then exit                 |
 | `--no-warmup`   | Skip the untimed JIT warm-up before timing the real input           |
